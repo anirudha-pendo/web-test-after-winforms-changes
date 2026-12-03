@@ -33,6 +33,7 @@ import {
   TabsTrigger,
 } from "@/components/ui/tabs";
 import { useSettings, useUpdateSettings } from "@/hooks/use-settings";
+import { trackPendoEvent } from "@/lib/pendo";
 import type { SettingsResponse } from "@/lib/types";
 
 export function SettingsView() {
@@ -99,10 +100,18 @@ function ProfileSettingsForm({ settings }: { settings: SettingsResponse }) {
   async function handleProfileSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
+    const name = String(formData.get("name") ?? "");
+    const image = String(formData.get("image") ?? "");
 
     await updateSettings.mutateAsync({
-      name: String(formData.get("name") ?? ""),
-      image: String(formData.get("image") ?? ""),
+      name,
+      image,
+    });
+    // Profile update succeeded. Only which fields changed is sent, never the values.
+    trackPendoEvent("profile_updated", {
+      name_changed: name.trim() !== settings.user.name.trim(),
+      avatar_changed: image.trim() !== (settings.user.image ?? "").trim(),
+      has_avatar: image.trim().length > 0,
     });
     toast.success("Profile updated");
   }
@@ -165,10 +174,21 @@ function OrganizationSettingsForm({ settings }: { settings: SettingsResponse }) 
   ) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
+    const organizationName = String(formData.get("organizationName") ?? "");
+    const nameChanged =
+      organizationName.trim() !== String(settings.organization.name).trim();
 
     await updateSettings.mutateAsync({
-      organizationName: String(formData.get("organizationName") ?? ""),
+      organizationName,
     });
+    if (nameChanged) {
+      // Workspace rename succeeded and the name differs from the saved one.
+      trackPendoEvent("organization_renamed", {
+        organization_id: settings.organization.id,
+        name_changed: nameChanged,
+        name_length: organizationName.trim().length,
+      });
+    }
     toast.success("Organization updated");
   }
 
