@@ -44,6 +44,7 @@ export function UserMenu({ user, organizationName }: UserMenuProps) {
   async function handleSignOut() {
     setIsSigningOut(true);
     await authClient.signOut();
+    pendo.clearSession?.();
     router.push("/login");
     router.refresh();
   }

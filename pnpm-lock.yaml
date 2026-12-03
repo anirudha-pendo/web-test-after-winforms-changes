@@ -75,6 +75,9 @@ importers:
         specifier: ^4.4.3
         version: 4.4.3
     devDependencies:
+      '@pendo/web-sdk':
+        specifier: ^2.352.0
+        version: 2.352.0
       '@tailwindcss/postcss':
         specifier: ^4
         version: 4.2.4
@@ -787,6 +790,11 @@ packages:
   '@opentelemetry/semantic-conventions@1.40.0':
     resolution: {integrity: sha512-cifvXDhcqMwwTlTK04GBNeIe7yyo28Mfby85QXFe1Yk8nmi36Ab/5UQwptOx84SsoGNRg+EVSjwzfSZMy6pmlw==}
     engines: {node: '>=14'}
+
+  '@pendo/web-sdk@2.352.0':
+    resolution: {integrity: sha512-iDiq7TPtLIHQjOgMsl91+VJeXPQC9B8fltToaNASDCA0ySUqW70MFmUqz8sIVb1oEeq4+F2CMHG4GJvz4bFSUw==}
+    engines: {node: '>=12'}
+    hasBin: true
 
   '@rtsao/scc@1.1.0':
     resolution: {integrity: sha512-zt6OdqaDoOnJ1ZYsCYGt9YmWzDXl4vQdKTyJev62gFhRGKdx7mcT54V9KIjg+d2wi9EXsPvAPKe7i7WjfVWB8g==}
@@ -4168,6 +4176,10 @@ snapshots:
   '@open-draft/until@2.1.0': {}
 
   '@opentelemetry/semantic-conventions@1.40.0': {}
+
+  '@pendo/web-sdk@2.352.0':
+    dependencies:
+      minimist: 1.2.8
 
   '@rtsao/scc@1.1.0': {}
 
