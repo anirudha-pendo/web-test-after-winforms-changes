@@ -40,3 +40,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# pendo build tracking (generated per build, private manifest)
+/.pendo-build/
+/src/pendo-build.js
