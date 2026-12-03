@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { authClient } from "@/lib/auth-client";
+import { trackPendoEvent } from "@/lib/pendo";
 import { Button } from "@/components/ui/button";
 import {
   Field,
@@ -50,8 +51,23 @@ export function AuthForm({ mode }: AuthFormProps) {
     setIsPending(false);
 
     if (result.error) {
+      // Sign-in or sign-up request returned an error. No email, name, or password values are sent.
+      trackPendoEvent("authentication_failed", {
+        mode,
+        error_code: result.error.code ?? "unknown",
+        error_status: result.error.status ?? 0,
+      });
       setError(result.error.message ?? "Authentication failed.");
       return;
+    }
+
+    if (isSignup) {
+      // Sign-up succeeded, so the new account and its workspace now exist.
+      trackPendoEvent("account_created", {
+        mode,
+        auth_method: "email",
+        has_name: name.trim().length > 0,
+      });
     }
 
     router.push("/notes");

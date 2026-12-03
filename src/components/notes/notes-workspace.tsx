@@ -10,7 +10,7 @@ import {
   SaveIcon,
   Search01Icon,
 } from "@hugeicons/core-free-icons";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { TiptapEditor } from "@/components/notes/tiptap-editor";
@@ -42,8 +42,12 @@ import {
   useNotes,
   useUpdateNote,
 } from "@/hooks/use-notes";
+import { countWords, getAgeInDays, trackPendoEvent } from "@/lib/pendo";
 import { cn } from "@/lib/utils";
 import type { Note } from "@/lib/types";
+
+const DEFAULT_NOTE_TITLE = "Untitled note";
+const SEARCH_TRACK_DELAY_MS = 800;
 
 const emptyContent = {
   type: "doc",
@@ -86,12 +90,47 @@ export function NotesWorkspace() {
     () => notes.find((note) => note.id === activeId) ?? notes[0],
     [activeId, notes]
   );
+  const lastTrackedSearchRef = useRef("");
 
-  async function handleCreateNote() {
+  // Fires once per settled search query. The raw query is never sent.
+  useEffect(() => {
+    const query = search.trim().toLowerCase();
+
+    if (!query) {
+      lastTrackedSearchRef.current = "";
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      if (lastTrackedSearchRef.current === query) {
+        return;
+      }
+
+      lastTrackedSearchRef.current = query;
+      trackPendoEvent("notes_searched", {
+        query_length: query.length,
+        results_count: filteredNotes.length,
+        total_notes_count: notes.length,
+        has_results: filteredNotes.length > 0,
+      });
+    }, SEARCH_TRACK_DELAY_MS);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [search, filteredNotes, notes.length]);
+
+  async function handleCreateNote(entryPoint: "header_button" | "empty_state") {
+    const notesCountBefore = notes.length;
     const result = await createNote.mutateAsync({
-      title: "Untitled note",
+      title: DEFAULT_NOTE_TITLE,
       content: emptyContent,
       text: "",
+    });
+    // Note creation succeeded on the server.
+    trackPendoEvent("note_created", {
+      note_id: result.note.id,
+      organization_id: result.note.organizationId,
+      notes_count_before: notesCountBefore,
+      entry_point: entryPoint,
     });
     setActiveId(result.note.id);
     toast.success("Note created");
@@ -99,7 +138,15 @@ export function NotesWorkspace() {
 
   async function handleDeleteNote(note: Note) {
     await deleteNote.mutateAsync(note.id);
-    const nextNote = notes.find((item) => item.id !== note.id);
+    const remainingNotes = notes.filter((item) => item.id !== note.id);
+    // Note deletion succeeded on the server.
+    trackPendoEvent("note_deleted", {
+      note_id: note.id,
+      note_age_days: getAgeInDays(note.createdAt),
+      text_length: note.text.length,
+      remaining_notes_count: remainingNotes.length,
+    });
+    const nextNote = remainingNotes[0];
     setActiveId(nextNote?.id ?? null);
     toast.success("Note deleted");
   }
@@ -148,7 +195,7 @@ export function NotesWorkspace() {
           <Button
             size="icon"
             aria-label="Create note"
-            onClick={handleCreateNote}
+            onClick={() => handleCreateNote("header_button")}
             disabled={createNote.isPending}
           >
             {createNote.isPending ? (
@@ -208,7 +255,10 @@ export function NotesWorkspace() {
                 </EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
-                <Button onClick={handleCreateNote} disabled={createNote.isPending}>
+                <Button
+                  onClick={() => handleCreateNote("empty_state")}
+                  disabled={createNote.isPending}
+                >
                   {createNote.isPending ? (
                     <Spinner data-icon="inline-start" />
                   ) : (
@@ -230,7 +280,17 @@ export function NotesWorkspace() {
             isSaving={updateNote.isPending}
             isDeleting={deleteNote.isPending}
             onSave={async (payload) => {
+              const savedNote = activeNote;
               await updateNote.mutateAsync(payload);
+              // Note PATCH succeeded. Title and body text are never sent.
+              trackPendoEvent("note_saved", {
+                note_id: payload.noteId,
+                title_changed: payload.title.trim() !== savedNote.title.trim(),
+                is_default_title: payload.title.trim() === DEFAULT_NOTE_TITLE,
+                text_length: payload.text.length,
+                word_count: countWords(payload.text),
+                note_age_days: getAgeInDays(savedNote.createdAt),
+              });
               toast.success("Note saved");
             }}
             onDelete={handleDeleteNote}
